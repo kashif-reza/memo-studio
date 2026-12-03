@@ -37,7 +37,8 @@ export type MemoNavView =
   | 'gif-studio'
   | 'meme-maker'
   | 'text-to-emoji'
-  | 'favorites';
+  | 'favorites'
+  | 'about';
 
 interface HomeViewProps {
   onNavigate: (view: MemoNavView) => void;

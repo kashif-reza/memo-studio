@@ -42,6 +42,7 @@ import { GifCreatorStudio } from './components/GifCreatorStudio';
 import { MemeMakerStudio } from './components/MemeMakerStudio';
 import { TextToEmojiView } from './components/TextToEmojiView';
 import { FavoritesView } from './components/FavoritesView';
+import { AboutView } from './components/AboutView';
 
 const STORAGE_KEY = 'mojimotion_saved_pack_v4';
 const CUSTOM_PHOTOS_STORAGE_KEY = 'mojimotion_custom_photos_v1';
@@ -495,6 +496,7 @@ export default function App() {
         favoriteGifIds.length +
         favoriteTemplateIds.length,
     },
+    { id: 'about', label: 'About', icon: <Info className="w-4 h-4" /> },
   ];
 
   const modalSearchResults = useMemo(() => {
@@ -553,7 +555,7 @@ export default function App() {
           {/* Primary Desktop Navigation */}
           <nav
             aria-label="Main Navigation"
-            className="hidden lg:flex items-center gap-1 p-1 rounded-2xl bg-white/85 dark:bg-slate-800/90 border border-white/60 dark:border-slate-700 shadow-2xs"
+            className="hidden xl:flex items-center gap-1 p-1 rounded-2xl bg-white/85 dark:bg-slate-800/90 border border-white/60 dark:border-slate-700 shadow-2xs"
           >
             {navItems.map((item) => {
               const active = activeView === item.id;
@@ -623,7 +625,7 @@ export default function App() {
               type="button"
               onClick={() => setMobileMenuOpen((o) => !o)}
               aria-label="Toggle Navigation Menu"
-              className="lg:hidden p-2 rounded-xl bg-white/90 dark:bg-slate-800 border border-white/70 dark:border-slate-700 text-slate-800 dark:text-slate-200 cursor-pointer"
+              className="xl:hidden p-2 rounded-xl bg-white/90 dark:bg-slate-800 border border-white/70 dark:border-slate-700 text-slate-800 dark:text-slate-200 cursor-pointer"
             >
               {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
             </button>
@@ -632,7 +634,7 @@ export default function App() {
 
         {/* Compact Mobile Navigation Drawer */}
         {mobileMenuOpen && (
-          <div className="lg:hidden mt-3 pt-3 border-t border-white/40 dark:border-slate-800 grid grid-cols-2 sm:grid-cols-3 gap-2">
+          <div className="xl:hidden mt-3 pt-3 border-t border-white/40 dark:border-slate-800 grid grid-cols-2 sm:grid-cols-3 gap-2">
             {navItems.map((item) => {
               const active = activeView === item.id;
               return (
@@ -773,6 +775,8 @@ export default function App() {
             onToast={showToast}
           />
         )}
+
+        {activeView === 'about' && <AboutView />}
       </main>
 
       {/* CLEAN FOOTER */}
