@@ -20,7 +20,6 @@
 - Tailwind CSS
 - Lucide React
 - Motion
-- Google GenAI SDK dependency
 
 ## Getting Started
 Prerequisite: Node.js 20 or later.
@@ -38,7 +37,7 @@ npm run preview
 ```
 
 ## Project Status
-A work-in-progress creative application. Some features, assets, and interactions may be refined over time.
+Live at https://memo-studio-tau.vercel.app — a free creative workspace for emoji, GIF and meme creation. Everything runs in the visitor's browser; favourites, recent items and uploaded pictures are stored only in browser localStorage.
 
 ## Repository
 [GitHub Repository](https://github.com/kashif-reza/memo-studio)
