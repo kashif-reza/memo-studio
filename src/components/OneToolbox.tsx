@@ -790,7 +790,7 @@ export default function OneToolbox() {
           <div className="grid grid-cols-5 gap-1 bg-[#FFF1D6] rounded-full p-1.5">
             {tools.map((tl) => (
               <button key={tl.id} onClick={() => setTool(tl.id)}
-                className={`min-h-12 px-0.5 whitespace-nowrap rounded-full font-extrabold text-[12px] active:scale-95 ${tool === tl.id ? 'bg-[#FF4925] text-white' : 'text-slate-700'}`}>
+                className={`min-h-12 px-0 whitespace-nowrap rounded-full font-extrabold text-[11px] active:scale-95 ${tool === tl.id ? 'bg-[#FF4925] text-white' : 'text-slate-700'}`}>
                 {tl.icon} {tl.label}
               </button>
             ))}
