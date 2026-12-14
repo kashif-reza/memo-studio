@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { encodeGif89a } from '../utils/gifEncoder';
 
-/* One Toolbox preview: one custom face merged into one scene picture.
-   Instant client-side composition — not AI generation, no server, no login. */
+/* One Toolbox preview: drop your own photo for an instant random style,
+   or make one custom face merged into one scene picture.
+   Instant client-side composition — not AI generation, no server, no login.
+   Photos stay in the browser: nothing is uploaded, ever. */
 
 type Eyes = 'happy' | 'sleepy' | 'love' | 'angry' | 'shocked' | 'tear' | 'wink' | 'star';
 type Mouth = 'smile' | 'grin' | 'sleepy' | 'wow' | 'sad' | 'tongue' | 'flat';
@@ -10,7 +12,11 @@ type Scene = 'exam' | 'bed' | 'rain' | 'cricket' | 'food' | 'office' | 'eid' | '
 type Accessory = 'none' | 'cap' | 'glasses' | 'headphones' | 'helmet' | 'crown';
 type Extra = 'none' | 'blush' | 'tears' | 'sweat' | 'hearts' | 'zzz';
 type Motion = 'blink' | 'bounce' | 'shake' | 'zzz' | 'hearts' | 'pop';
-type Tool = 'face' | 'scene' | 'text' | 'animate';
+type Tool = 'photo' | 'face' | 'scene' | 'text' | 'animate';
+type FilterId = 'none' | 'warm' | 'vivid' | 'mono' | 'cool' | 'vintage' | 'pop' | 'dream';
+type FrameId = 'none' | 'red' | 'polaroid' | 'film' | 'neon' | 'eid' | 'notebook' | 'cricket';
+type CapStyle = 'bubble' | 'banner' | 'meme' | 'sticker';
+type CapPos = 'top' | 'bottom';
 
 interface Design {
   skin: string; hair: string; shirt: string;
@@ -18,6 +24,11 @@ interface Design {
   accessory: Accessory; extra: Extra; scene: Scene;
   caption: string; motion: Motion; speed: number;
   frames: string[];
+  /* photo-drop edit state (the photo itself never leaves the browser) */
+  preset: string; filter: FilterId; frame: FrameId;
+  stickers: string[]; stickerSize: number;
+  capStyle: CapStyle; capPos: CapPos;
+  zoom: number; ox: number; oy: number; rot: number;
 }
 
 const DEFAULT: Design = {
@@ -26,6 +37,10 @@ const DEFAULT: Design = {
   accessory: 'none', extra: 'zzz', scene: 'exam',
   caption: 'Exam kalke... ghum chai!', motion: 'zzz', speed: 1,
   frames: ['', '', ''],
+  preset: '', filter: 'none', frame: 'red',
+  stickers: [], stickerSize: 11,
+  capStyle: 'bubble', capPos: 'top',
+  zoom: 1, ox: 0, oy: 0, rot: 0,
 };
 
 const TEMPLATES: { name: string; emoji: string; design: Partial<Design> }[] = [
@@ -39,6 +54,49 @@ const TEMPLATES: { name: string; emoji: string; design: Partial<Design> }[] = [
   { name: 'Love', emoji: '❤️', design: { scene: 'plain', eyes: 'love', mouth: 'smile', brows: 'raised', extra: 'hearts', accessory: 'none', caption: 'Tumi thaklei hobe!', motion: 'hearts' } },
   { name: 'Ghum', emoji: '😴', design: { scene: 'bed', eyes: 'sleepy', mouth: 'sleepy', brows: 'normal', extra: 'zzz', accessory: 'none', caption: 'Aro 5 minute ghumai...', motion: 'zzz' } },
 ];
+
+/* ---------- photo-drop: random BD-vibe presets, then manual override ---------- */
+const FILTERS: { id: FilterId; label: string; css: string; tint: string }[] = [
+  { id: 'none', label: 'Original', css: 'none', tint: 'rgba(0,0,0,0)' },
+  { id: 'warm', label: 'Warm cha', css: 'sepia(0.35) saturate(1.25) brightness(1.05)', tint: 'rgba(255,150,50,0.10)' },
+  { id: 'vivid', label: 'Vivid', css: 'saturate(1.6) contrast(1.12)', tint: 'rgba(0,0,0,0)' },
+  { id: 'mono', label: 'B&W', css: 'grayscale(1) contrast(1.15)', tint: 'rgba(0,0,0,0)' },
+  { id: 'cool', label: 'Cool rain', css: 'saturate(0.85) hue-rotate(-12deg) brightness(1.02)', tint: 'rgba(70,130,220,0.12)' },
+  { id: 'vintage', label: 'Vintage', css: 'sepia(0.55) contrast(0.92) brightness(1.06)', tint: 'rgba(190,140,60,0.12)' },
+  { id: 'pop', label: 'Pop', css: 'contrast(1.25) saturate(1.35) brightness(1.04)', tint: 'rgba(255,73,37,0.06)' },
+  { id: 'dream', label: 'Dream', css: 'brightness(1.14) saturate(1.15) contrast(0.9)', tint: 'rgba(255,190,220,0.14)' },
+];
+const FRAMES: { id: FrameId; label: string }[] = [
+  { id: 'none', label: 'No frame' }, { id: 'red', label: 'MEMO red' },
+  { id: 'polaroid', label: 'Polaroid' }, { id: 'film', label: 'Film' },
+  { id: 'neon', label: 'Neon' }, { id: 'eid', label: 'Eid gold' },
+  { id: 'notebook', label: 'Notebook' }, { id: 'cricket', label: 'Cricket' },
+];
+const STICKER_POOL = ['📚', '⏰', '✏️', '🍛', '🥤', '🏏', '🏆', '🌧️', '☂️', '🌙', '🏮', '😴', '💤', '❤️', '💸', '🔥', '⭐', '🎉', '☕', '🛺', '🇧🇩', '😂', '👑', '🕶️'];
+const RANDOM_CAPTIONS = [
+  'Exam kalke... ghum chai!', 'Biryani dekhlei mon valo!', 'Six! Bangladesh jitse!',
+  'Dhaka brishti... rasta sesh!', 'Eid Mubarak! Salami chai!', 'Aro 5 minute ghumai...',
+  'Salary sesh... pocket faka!', 'Tumi thaklei hobe!', 'Cha khabo, tarpor bhabbo.',
+  'Jam e boshe jibon sesh!', 'Ajke mood ekdom fresh!', 'Porashona pore, age khawa!',
+  'Amar obostha ekhon emon-i!', 'No tension, only attention!', 'Best day ever, alhamdulillah!',
+  'ঘুম আসছে, কথা কম!', 'ভালো আছি, তুমি কেমন?', 'ঈদ মোবারক! সালামি কই?',
+];
+
+interface PhotoPreset {
+  name: string; emoji: string; filter: FilterId; frame: FrameId; scene: Scene;
+  stickers: string[]; captions: string[]; motion: Motion; capStyle: CapStyle; capPos: CapPos;
+}
+const PHOTO_PRESETS: PhotoPreset[] = [
+  { name: 'Exam Mode', emoji: '📚', filter: 'vintage', frame: 'notebook', scene: 'exam', stickers: ['📚', '⏰', '✏️'], captions: ['Exam kalke... ghum chai!', 'Syllabus sesh? Na, ghum sesh!', 'Porashona mode: ON (almost)'], motion: 'zzz', capStyle: 'bubble', capPos: 'top' },
+  { name: 'Biryani Party', emoji: '🍛', filter: 'warm', frame: 'red', scene: 'food', stickers: ['🍛', '🥤', '🔥'], captions: ['Biryani dekhlei mon valo!', 'Kacchi chara party hoy na!', 'Pet khushi, mon khushi!'], motion: 'bounce', capStyle: 'sticker', capPos: 'bottom' },
+  { name: 'Cricket Fever', emoji: '🏏', filter: 'vivid', frame: 'cricket', scene: 'cricket', stickers: ['🏏', '🏆', '🇧🇩'], captions: ['Six! Bangladesh jitse!', 'Tiger mode ON!', 'Match jitlei biryani free!'], motion: 'bounce', capStyle: 'banner', capPos: 'bottom' },
+  { name: 'Dhaka Rain', emoji: '🌧️', filter: 'cool', frame: 'film', scene: 'rain', stickers: ['🌧️', '☂️', '🛺'], captions: ['Dhaka brishti... rasta sesh!', 'Jam + brishti = jibon', 'Rickshaw bhara double!'], motion: 'shake', capStyle: 'bubble', capPos: 'top' },
+  { name: 'Eid Mubarak', emoji: '🌙', filter: 'dream', frame: 'eid', scene: 'eid', stickers: ['🌙', '🏮', '⭐'], captions: ['Eid Mubarak! Salami chai!', 'ঈদ মোবারক! সালামি কই?', 'Notun jama, notun mood!'], motion: 'hearts', capStyle: 'sticker', capPos: 'bottom' },
+  { name: 'Sleepy', emoji: '😴', filter: 'dream', frame: 'polaroid', scene: 'bed', stickers: ['😴', '💤', '🌙'], captions: ['Aro 5 minute ghumai...', 'ঘুম আসছে, কথা কম!', 'Alarm ke bolbo kalke asho'], motion: 'zzz', capStyle: 'bubble', capPos: 'top' },
+  { name: 'Love', emoji: '❤️', filter: 'warm', frame: 'neon', scene: 'plain', stickers: ['❤️', '⭐', '🎉'], captions: ['Tumi thaklei hobe!', 'ভালো আছি, তুমি কেমন?', 'Mon ta ajke halka!'], motion: 'hearts', capStyle: 'sticker', capPos: 'bottom' },
+  { name: 'Broke', emoji: '💸', filter: 'mono', frame: 'film', scene: 'plain', stickers: ['💸', '☕', '😂'], captions: ['Salary sesh... pocket faka!', 'Taka nai, kintu style ache!', 'Mash sesh, ami-o sesh'], motion: 'shake', capStyle: 'meme', capPos: 'bottom' },
+];
+const pickOne = <T,>(arr: T[]): T => arr[Math.floor(Math.random() * arr.length)];
 
 const RULES: { keys: string[]; design: Partial<Design> }[] = [
   { keys: ['exam', 'porashona', 'study', 'test', 'class', 'school', 'university', 'assignment'], design: { scene: 'exam', eyes: 'sleepy', mouth: 'sleepy', brows: 'sad', extra: 'zzz', motion: 'zzz' } },
@@ -271,26 +329,150 @@ function drawFace(c: CanvasRenderingContext2D, S: number, d: Design, t: number) 
   }
 }
 
-function drawAll(c: CanvasRenderingContext2D, S: number, d: Design, t: number, captionOverride?: string) {
-  drawScene(c, S, d, t);
-  drawFace(c, S, d, t);
-  const caption = (captionOverride ?? d.caption).trim();
+function drawCaption(c: CanvasRenderingContext2D, S: number, d: Design, t: number, caption: string) {
   if (!caption) return;
   const u = S / 100;
+  const cy = d.capPos === 'top' ? 13.5 * u : 88 * u;
   const pop = d.motion === 'pop' ? 1 + Math.sin(Math.min(1, t * 2) * Math.PI) * 0.07 : 1;
-  c.save(); c.translate(50 * u, 13.5 * u); c.scale(pop, pop); c.translate(-50 * u, -13.5 * u);
+  c.save(); c.translate(50 * u, cy); c.scale(pop, pop);
+  if (d.capStyle === 'sticker') c.rotate(-0.035);
+  c.translate(-50 * u, -cy);
   c.font = `800 ${5.4 * u}px 'Plus Jakarta Sans', sans-serif`;
   const lines = wrap(c, caption, 76 * u);
   const w = Math.min(88 * u, Math.max(...lines.map((l) => c.measureText(l).width)) + 9 * u);
-  const h = lines.length * 6.8 * u + 5.4 * u, x = 50 * u - w / 2, y = 13.5 * u - h / 2;
-  c.shadowColor = 'rgba(0,0,0,.22)'; c.shadowBlur = 1.6 * u; c.shadowOffsetY = 0.7 * u;
-  c.fillStyle = '#FFFFFF'; rr(c, x, y, w, h, 4.4 * u); c.fill();
-  c.shadowColor = 'transparent';
-  c.beginPath(); c.moveTo(45 * u, y + h - 0.4 * u); c.lineTo(55 * u, y + h - 0.4 * u); c.lineTo(50 * u, y + h + 4.6 * u); c.closePath();
-  c.fillStyle = '#FFFFFF'; c.fill();
-  c.fillStyle = '#1D2430'; c.textAlign = 'center'; c.textBaseline = 'middle';
-  lines.forEach((l, i) => c.fillText(l, 50 * u, y + 4.6 * u + i * 6.8 * u));
+  const h = lines.length * 6.8 * u + 5.4 * u, x = 50 * u - w / 2, y = cy - h / 2;
+  c.textAlign = 'center'; c.textBaseline = 'middle';
+  if (d.capStyle === 'meme') {
+    c.font = `800 ${6.2 * u}px 'Plus Jakarta Sans', sans-serif`;
+    c.lineWidth = 1.1 * u; c.strokeStyle = 'rgba(0,0,0,.85)'; c.fillStyle = '#FFFFFF';
+    lines.forEach((l, i) => { const ly = y + 4.8 * u + i * 7.4 * u; c.strokeText(l, 50 * u, ly); c.fillText(l, 50 * u, ly); });
+  } else {
+    c.shadowColor = 'rgba(0,0,0,.25)'; c.shadowBlur = 1.6 * u; c.shadowOffsetY = 0.7 * u;
+    c.fillStyle = d.capStyle === 'banner' ? '#17202A' : d.capStyle === 'sticker' ? '#FFC93D' : '#FFFFFF';
+    rr(c, x, y, w, h, d.capStyle === 'banner' ? 2.2 * u : 4.4 * u); c.fill();
+    c.shadowColor = 'transparent';
+    if (d.capStyle === 'bubble') {
+      const dir = d.capPos === 'top' ? 1 : -1, ty = d.capPos === 'top' ? y + h - 0.4 * u : y + 0.4 * u;
+      c.beginPath(); c.moveTo(45 * u, ty); c.lineTo(55 * u, ty); c.lineTo(50 * u, ty + dir * 4.6 * u); c.closePath();
+      c.fillStyle = '#FFFFFF'; c.fill();
+    }
+    c.fillStyle = d.capStyle === 'banner' ? '#FFFFFF' : '#1D2430';
+    lines.forEach((l, i) => c.fillText(l, 50 * u, y + 4.6 * u + i * 6.8 * u));
+  }
   c.restore();
+}
+
+export type PhotoSource = ImageBitmap | HTMLCanvasElement | HTMLImageElement;
+
+function frameInset(frame: FrameId): [number, number, number, number] {
+  // [left, top, right, bottom] in % units
+  switch (frame) {
+    case 'none': return [0, 0, 0, 0];
+    case 'polaroid': return [4.5, 4.5, 4.5, 17];
+    case 'film': return [8, 3, 8, 3];
+    case 'notebook': return [7, 5, 4, 5];
+    default: return [3.5, 3.5, 3.5, 3.5];
+  }
+}
+
+function drawPhotoMode(c: CanvasRenderingContext2D, S: number, d: Design, t: number, photo: PhotoSource) {
+  const u = S / 100;
+  const [a, b] = SCENE_BG[d.scene];
+  const g = c.createLinearGradient(0, 0, 0, S); g.addColorStop(0, a); g.addColorStop(1, b);
+  c.fillStyle = d.frame === 'polaroid' ? '#FFFFFF' : d.frame === 'film' ? '#14181F' : d.frame === 'notebook' ? '#FFFDF4' : g;
+  c.fillRect(0, 0, S, S);
+  if (d.frame === 'notebook') {
+    c.strokeStyle = 'rgba(90,140,220,.45)'; c.lineWidth = 0.35 * u;
+    for (let y = 8; y < 100; y += 6) { c.beginPath(); c.moveTo(0, y * u); c.lineTo(S, y * u); c.stroke(); }
+    c.strokeStyle = 'rgba(255,73,37,.7)'; c.lineWidth = 0.45 * u;
+    c.beginPath(); c.moveTo(6 * u, 0); c.lineTo(6 * u, S); c.stroke();
+  }
+  if (d.frame === 'film') {
+    c.fillStyle = '#FFF7E6';
+    for (let y = 4; y < 98; y += 8) { rr(c, 2.2 * u, y * u, 3.6 * u, 4.6 * u, 0.8 * u); c.fill(); rr(c, 94.2 * u, y * u, 3.6 * u, 4.6 * u, 0.8 * u); c.fill(); }
+  }
+  const [il, it, ir, ib] = frameInset(d.frame);
+  const x = il * u, y = it * u, w = S - (il + ir) * u, h = S - (it + ib) * u;
+  let dx = 0, dy = 0, scalePop = 1;
+  if (d.motion === 'bounce') dy = -Math.abs(Math.sin(t * Math.PI * 2)) * 2.4 * u;
+  if (d.motion === 'shake') dx = Math.sin(t * Math.PI * 10) * 0.9 * u;
+  if (d.motion === 'pop') scalePop = 1 + Math.sin(Math.min(1, t * 2) * Math.PI) * 0.045;
+  c.save();
+  rr(c, x, y, w, h, d.frame === 'none' ? 0 : 2.4 * u); c.clip();
+  c.translate(x + w / 2 + dx, y + h / 2 + dy); c.rotate((d.rot * Math.PI) / 180); c.scale(scalePop, scalePop);
+  const iw = photo.width, ih = photo.height;
+  const cover = Math.max(w / iw, h / ih) * d.zoom * 1.06; // 1.06 hides edges while bouncing
+  const f = FILTERS.find((v) => v.id === d.filter) || FILTERS[0];
+  try { c.filter = f.css; } catch { /* older browser: tint still applies */ }
+  c.drawImage(photo, (-iw * cover) / 2 + d.ox * u, (-ih * cover) / 2 + d.oy * u, iw * cover, ih * cover);
+  try { c.filter = 'none'; } catch { /* noop */ }
+  c.fillStyle = f.tint; c.fillRect(-w, -h, w * 2, h * 2);
+  c.restore();
+  // frame decoration over the photo edge
+  if (d.frame === 'red' || d.frame === 'neon' || d.frame === 'eid' || d.frame === 'cricket') {
+    const col = d.frame === 'red' ? '#FF4925' : d.frame === 'neon' ? '#FF2E9A' : d.frame === 'eid' ? '#C9A227' : '#1F6B4A';
+    c.save();
+    if (d.frame === 'neon') { c.shadowColor = col; c.shadowBlur = 2.6 * u; }
+    c.strokeStyle = col; c.lineWidth = 1.5 * u; rr(c, x, y, w, h, 2.4 * u); c.stroke();
+    if (d.frame === 'eid') { c.strokeStyle = '#1F6B4A'; c.lineWidth = 0.7 * u; rr(c, x - 1.6 * u, y - 1.6 * u, w + 3.2 * u, h + 3.2 * u, 3 * u); c.stroke(); }
+    if (d.frame === 'cricket') {
+      c.fillStyle = '#FFC93D'; c.fillRect(0, 0, S, 2.2 * u); c.fillRect(0, S - 2.2 * u, S, 2.2 * u);
+      c.fillStyle = '#E63950'; circle(c, 50 * u, 1.1 * u, 1.5 * u, '#E63950'); circle(c, 50 * u, S - 1.1 * u, 1.5 * u, '#E63950');
+    }
+    c.restore();
+  }
+  if (d.frame === 'polaroid') {
+    c.fillStyle = '#8A8D93'; c.font = `700 ${3.6 * u}px 'Plus Jakarta Sans', sans-serif`;
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillText('MEMO · my photo, my mood', 50 * u, 91.5 * u);
+  }
+  // stickers at corners / edges — never over the face centre by default
+  const slots: [number, number][] = [[11, 12], [89, 12], [11, 88], [89, 88], [8, 50], [92, 50]];
+  d.stickers.slice(0, 6).forEach((e, i) => {
+    const [sx, sy] = slots[i];
+    const bob = d.motion === 'bounce' ? Math.sin(t * Math.PI * 2 + i) * 1.1 * u : 0;
+    c.save(); c.translate(sx * u, sy * u + bob); c.rotate((i % 2 ? 1 : -1) * 0.14);
+    c.shadowColor = 'rgba(0,0,0,.28)'; c.shadowBlur = 1.2 * u; c.shadowOffsetY = 0.5 * u;
+    circle(c, 0, 0, d.stickerSize * 0.62 * u, '#FFFFFF');
+    c.shadowColor = 'transparent';
+    c.font = `${d.stickerSize * u}px serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillText(e, 0, 0.4 * u);
+    c.restore();
+  });
+  // motion overlays on the photo
+  if (d.motion === 'hearts' || d.extra === 'hearts') {
+    for (let i = 0; i < 6; i++) {
+      const p = (t * 0.7 + i / 6) % 1;
+      heart(c, (18 + i * 13) * u + Math.sin(i * 2.4 + t * 4) * 2 * u, (86 - p * 62) * u, (3.4 + p * 2.6) * u, i % 2 ? '#FF6B8A' : '#E63950');
+    }
+  }
+  if (d.motion === 'zzz') {
+    c.fillStyle = '#FFFFFF'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.shadowColor = 'rgba(30,40,90,.65)'; c.shadowBlur = 1.4 * u;
+    for (let i = 0; i < 3; i++) {
+      const p = (t * 0.55 + i / 3) % 1;
+      c.font = `800 ${(4.5 + p * 5) * u}px 'Plus Jakarta Sans', sans-serif`;
+      c.globalAlpha = 1 - p * 0.5;
+      c.fillText('Z', (74 + p * 12) * u, (30 - p * 16) * u);
+    }
+    c.globalAlpha = 1; c.shadowColor = 'transparent';
+  }
+  if (d.motion === 'blink') {
+    c.fillStyle = '#FFC93D'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    for (let i = 0; i < 5; i++) {
+      const p = (t * 1.4 + i / 5) % 1;
+      c.globalAlpha = Math.sin(p * Math.PI);
+      c.font = `${(3 + p * 3) * u}px serif`;
+      c.fillText('✨', (14 + i * 18) * u, (18 + (i % 3) * 26) * u);
+    }
+    c.globalAlpha = 1;
+  }
+}
+
+function drawAll(c: CanvasRenderingContext2D, S: number, d: Design, t: number, captionOverride?: string, photo?: PhotoSource | null) {
+  if (photo) drawPhotoMode(c, S, d, t, photo);
+  else { drawScene(c, S, d, t); drawFace(c, S, d, t); }
+  drawCaption(c, S, d, t, (captionOverride ?? d.caption).trim());
 }
 
 const SKINS = ['#FFE0BD', '#F2C184', '#D99A5B', '#A96B3F', '#7C4A2D'];
@@ -329,13 +511,18 @@ export default function OneToolbox() {
     } catch { /* fresh start */ }
     return DEFAULT;
   });
-  const [tool, setTool] = useState<Tool>('text');
+  const [tool, setTool] = useState<Tool>('photo');
+  const [hasPhoto, setHasPhoto] = useState(false);
+  const [dragOver, setDragOver] = useState(false);
   const [idea, setIdea] = useState('exam kalke, ghum chai');
   const [playing, setPlaying] = useState(true);
   const [busy, setBusy] = useState('');
   const [msg, setMsg] = useState('');
   const history = useRef<Design[]>([]);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const photoRef = useRef<PhotoSource | null>(null);
+  const dragRef = useRef<{ x: number; y: number; ox: number; oy: number } | null>(null);
   const stateRef = useRef(design); stateRef.current = design;
   const playRef = useRef(playing); playRef.current = playing;
 
@@ -345,7 +532,7 @@ export default function OneToolbox() {
       const cv = canvasRef.current;
       if (cv) {
         const ctx = cv.getContext('2d');
-        if (ctx) drawAll(ctx, cv.width, stateRef.current, playRef.current ? ((now - start) / 1600) * stateRef.current.speed : 0.25);
+        if (ctx) drawAll(ctx, cv.width, stateRef.current, playRef.current ? ((now - start) / 1600) * stateRef.current.speed : 0.25, undefined, photoRef.current);
       }
       raf = requestAnimationFrame(loop);
     };
@@ -359,6 +546,7 @@ export default function OneToolbox() {
   };
   const undo = () => { const prev = history.current.pop(); if (prev) setDesign(prev); };
   const surprise = () => {
+    if (photoRef.current) { shufflePhoto(); return; }
     const pick = <T,>(arr: T[]) => arr[Math.floor(Math.random() * arr.length)];
     const tpl = pick(TEMPLATES);
     patch({ ...tpl.design, skin: pick(SKINS), hair: pick(HAIRS), shirt: pick(SHIRTS) });
@@ -370,10 +558,65 @@ export default function OneToolbox() {
     setMsg('Your face + scene + caption, made together.');
   };
 
+  /* ----- photo drop: instant random style first, manual edit second ----- */
+  const applyPreset = (p: PhotoPreset) => {
+    patch({
+      preset: p.name, filter: p.filter, frame: p.frame, scene: p.scene,
+      stickers: [...p.stickers], caption: pickOne(p.captions), motion: p.motion,
+      capStyle: p.capStyle, capPos: p.capPos, zoom: 1, ox: 0, oy: 0, rot: 0, extra: 'none',
+    });
+    setMsg(`${p.emoji} ${p.name} — shuffle for another look, or edit below.`);
+  };
+  const shufflePhoto = () => {
+    const others = PHOTO_PRESETS.filter((p) => p.name !== design.preset);
+    applyPreset(pickOne(others.length ? others : PHOTO_PRESETS));
+  };
+  const loadPhoto = async (file: File) => {
+    if (!file.type.startsWith('image/')) { setMsg('That file is not a picture — drop a photo.'); return; }
+    try {
+      let src: PhotoSource;
+      try {
+        src = await createImageBitmap(file, { imageOrientation: 'from-image' });
+      } catch {
+        const url = URL.createObjectURL(file);
+        src = await new Promise<HTMLImageElement>((resolve, reject) => {
+          const img = new Image();
+          img.onload = () => resolve(img); img.onerror = reject; img.src = url;
+        });
+      }
+      const maxDim = 1600, scale = Math.min(1, maxDim / Math.max(src.width, src.height));
+      if (scale < 1) {
+        const cv = document.createElement('canvas');
+        cv.width = Math.round(src.width * scale); cv.height = Math.round(src.height * scale);
+        cv.getContext('2d')?.drawImage(src, 0, 0, cv.width, cv.height);
+        src = cv;
+      }
+      photoRef.current = src;
+      setHasPhoto(true);
+      setTool('photo');
+      applyPreset(pickOne(PHOTO_PRESETS));
+    } catch { setMsg('Could not open that photo — try another one.'); }
+  };
+  const removePhoto = () => {
+    photoRef.current = null; setHasPhoto(false);
+    patch({ preset: '', stickers: [] });
+    setMsg('Photo removed — your custom face is back.');
+  };
+  useEffect(() => {
+    const onPaste = (e: ClipboardEvent) => {
+      const item = Array.from(e.clipboardData?.items || []).find((i) => i.type.startsWith('image/'));
+      const file = item?.getAsFile();
+      if (file) { e.preventDefault(); void loadPhoto(file); }
+    };
+    window.addEventListener('paste', onPaste);
+    return () => window.removeEventListener('paste', onPaste);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [design]);
+
   const renderBlob = (size: number, type = 'image/png'): Promise<Blob> => new Promise((resolve, reject) => {
     const cv = document.createElement('canvas'); cv.width = size; cv.height = size;
     const ctx = cv.getContext('2d'); if (!ctx) return reject(new Error('no canvas'));
-    drawAll(ctx, size, design, 0.25);
+    drawAll(ctx, size, design, 0.25, undefined, photoRef.current);
     cv.toBlob((b) => (b ? resolve(b) : reject(new Error('export failed'))), type);
   });
   const download = async (size: number, name: string) => {
@@ -408,7 +651,7 @@ export default function OneToolbox() {
   const copyRemixLink = async () => {
     const enc = btoa(unescape(encodeURIComponent(JSON.stringify(design)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
     const url = `${location.origin}${location.pathname}?d=${enc}`;
-    try { await navigator.clipboard.writeText(url); setMsg('Remix link copied — friends can open and change it.'); }
+    try { await navigator.clipboard.writeText(url); setMsg(hasPhoto ? 'Remix link copied (style only — your photo stays private on your device).' : 'Remix link copied — friends can open and change it.'); }
     catch { setMsg(url); }
   };
   const exportGif = async () => {
@@ -420,7 +663,7 @@ export default function OneToolbox() {
         const cv = document.createElement('canvas'); cv.width = size; cv.height = size;
         const ctx = cv.getContext('2d'); if (!ctx) throw new Error('no canvas');
         const cap = captions.length ? captions[Math.floor((i / count) * captions.length)] : undefined;
-        drawAll(ctx, size, design, (i / count) * design.speed, cap);
+        drawAll(ctx, size, design, (i / count) * design.speed, cap, photoRef.current);
         frames.push({ width: size, height: size, data: ctx.getImageData(0, 0, size, size).data, delayMs: Math.round(110 / design.speed) });
         if (i % 4 === 3) await new Promise((r) => setTimeout(r, 0));
       }
@@ -435,16 +678,22 @@ export default function OneToolbox() {
   };
 
   const tools: { id: Tool; label: string; icon: string }[] = [
-    { id: 'face', label: 'Face', icon: '😊' }, { id: 'scene', label: 'Scene', icon: '🖼️' },
-    { id: 'text', label: 'Text', icon: '✍️' }, { id: 'animate', label: 'Animate', icon: '🎞️' },
+    { id: 'photo', label: 'Photo', icon: '📸' }, { id: 'face', label: 'Face', icon: '😊' },
+    { id: 'scene', label: 'Scene', icon: '🖼️' }, { id: 'text', label: 'Text', icon: '✍️' },
+    { id: 'animate', label: 'Animate', icon: '🎞️' },
   ];
+  const toggleSticker = (e: string) => {
+    if (design.stickers.includes(e)) patch({ stickers: design.stickers.filter((s) => s !== e) });
+    else if (design.stickers.length < 6) patch({ stickers: [...design.stickers, e] });
+    else setMsg('Max 6 stickers — tap one to remove it first.');
+  };
 
   return (
     <div className="min-h-screen bg-[#FFF7E6] text-slate-900 overflow-x-hidden">
       <header className="max-w-5xl mx-auto px-4 pt-4 pb-2 flex items-center justify-between gap-3">
         <div>
           <h1 className="font-display text-2xl leading-none font-bold">MEMO <span className="text-[#FF4925]">One Toolbox</span></h1>
-          <p className="text-xs font-semibold text-slate-500 mt-1">Preview · your face, your scene, one picture</p>
+          <p className="text-xs font-semibold text-slate-500 mt-1">Preview · drop a photo, get an instant style</p>
         </div>
         <div className="flex gap-2">
           <button onClick={undo} className="min-h-11 px-3 rounded-full bg-white border-2 border-slate-200 font-bold text-sm active:scale-95">↩ Undo</button>
@@ -454,7 +703,38 @@ export default function OneToolbox() {
 
       <main className="max-w-5xl mx-auto px-4 pb-8 grid grid-cols-1 md:grid-cols-2 gap-5 items-start">
         <section className="min-w-0">
-          <div className="flex gap-2 min-w-0">
+          {/* MAIN: drop your photo — instant random style, like an instant editor */}
+          <input ref={fileRef} type="file" accept="image/*" className="hidden" aria-label="Choose your photo"
+            onChange={(e) => { const f = e.target.files?.[0]; if (f) void loadPhoto(f); e.target.value = ''; }} />
+          <div
+            role="button" tabIndex={0} aria-label="Drop your photo here or tap to choose"
+            onClick={() => fileRef.current?.click()}
+            onKeyDown={(e) => e.key === 'Enter' && fileRef.current?.click()}
+            onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
+            onDragLeave={() => setDragOver(false)}
+            onDrop={(e) => { e.preventDefault(); setDragOver(false); const f = e.dataTransfer.files?.[0]; if (f) void loadPhoto(f); }}
+            className={`rounded-[28px] border-4 border-dashed px-4 py-5 text-center cursor-pointer active:scale-[0.99] transition ${
+              dragOver ? 'border-[#FF4925] bg-[#FFE3D6]' : 'border-[#FF4925]/60 bg-white'}`}>
+            <p className="text-4xl leading-none">📸</p>
+            <p className="font-display text-xl font-bold mt-2">{hasPhoto ? 'Drop another photo' : 'Drop your photo here'}</p>
+            <p className="text-sm font-semibold text-slate-500 mt-1">
+              Tap to choose · drag &amp; drop · paste — instant random style, then edit it your way.
+            </p>
+            <p className="text-xs font-bold text-[#1F6B4A] mt-1.5">🔒 Your photo stays in your browser. Nothing is uploaded.</p>
+          </div>
+          {hasPhoto && (
+            <div className="flex gap-2 mt-3">
+              <button onClick={shufflePhoto}
+                className="flex-1 min-h-14 rounded-2xl bg-[#FF4925] text-white font-extrabold text-lg active:scale-95 shadow-lg">
+                🎲 Shuffle style{design.preset ? ` · ${design.preset}` : ''}
+              </button>
+              <button onClick={removePhoto}
+                className="min-h-14 px-4 rounded-2xl bg-white border-2 border-slate-200 font-extrabold active:scale-95">
+                ✕ Remove
+              </button>
+            </div>
+          )}
+          <div className="flex gap-2 min-w-0 mt-4">
             <input value={idea} onChange={(e) => setIdea(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && makeFromText()}
               placeholder="Type your idea… exam kalke, ghum chai"
@@ -470,7 +750,26 @@ export default function OneToolbox() {
             ))}
           </div>
           <canvas ref={canvasRef} width={720} height={720}
-            className="block w-full max-w-full h-auto aspect-square rounded-[28px] shadow-xl border-4 border-white mt-3 bg-white" />
+            onDragOver={(e) => e.preventDefault()}
+            onDrop={(e) => { e.preventDefault(); const f = e.dataTransfer.files?.[0]; if (f) void loadPhoto(f); }}
+            onPointerDown={(e) => {
+              if (!hasPhoto) return;
+              (e.target as HTMLElement).setPointerCapture(e.pointerId);
+              dragRef.current = { x: e.clientX, y: e.clientY, ox: design.ox, oy: design.oy };
+            }}
+            onPointerMove={(e) => {
+              const dr = dragRef.current; if (!dr || !hasPhoto) return;
+              const rect = (e.target as HTMLElement).getBoundingClientRect();
+              const clamp = (v: number) => Math.max(-45, Math.min(45, v));
+              patch({
+                ox: clamp(dr.ox + ((e.clientX - dr.x) / rect.width) * 100),
+                oy: clamp(dr.oy + ((e.clientY - dr.y) / rect.height) * 100),
+              }, false);
+            }}
+            onPointerUp={() => { dragRef.current = null; }}
+            onPointerCancel={() => { dragRef.current = null; }}
+            className={`block w-full max-w-full h-auto aspect-square rounded-[28px] shadow-xl border-4 border-white mt-3 bg-white ${hasPhoto ? 'touch-none cursor-move' : ''}`} />
+          {hasPhoto && <p className="mt-1.5 text-xs font-semibold text-slate-500">Drag the photo to reposition · zoom &amp; rotate in the Photo tab.</p>}
           <div className="grid grid-cols-2 gap-2 mt-3">
             <button disabled={!!busy} onClick={() => download(512, 'my-sticker-512.png')}
               className="min-h-13 py-3.5 rounded-2xl bg-[#1F6B4A] text-white font-extrabold text-base active:scale-95 disabled:opacity-60">
@@ -484,21 +783,100 @@ export default function OneToolbox() {
             <button onClick={() => download(1080, 'my-expression-1080.png')} className="min-h-11 py-2.5 rounded-2xl bg-white border-2 border-slate-200 font-bold active:scale-95">PNG 1080</button>
           </div>
           {msg && <p className="mt-2 text-sm font-bold text-[#1F6B4A] break-words">{msg}</p>}
-          <p className="mt-2 text-xs text-slate-500 font-medium">Instant maker in your browser — not AI generation. No login, nothing uploaded.</p>
+          <p className="mt-2 text-xs text-slate-500 font-medium">Instant editor in your browser — not AI generation. No login, your photo is never uploaded.</p>
         </section>
 
         <section className="min-w-0 bg-white rounded-[28px] border-2 border-slate-100 shadow-sm p-4">
-          <div className="grid grid-cols-4 gap-1.5 bg-[#FFF1D6] rounded-full p-1.5">
+          <div className="grid grid-cols-5 gap-1 bg-[#FFF1D6] rounded-full p-1.5">
             {tools.map((tl) => (
               <button key={tl.id} onClick={() => setTool(tl.id)}
-                className={`min-h-12 px-1 whitespace-nowrap rounded-full font-extrabold text-[13px] active:scale-95 ${tool === tl.id ? 'bg-[#FF4925] text-white' : 'text-slate-700'}`}>
+                className={`min-h-12 px-0.5 whitespace-nowrap rounded-full font-extrabold text-[12px] active:scale-95 ${tool === tl.id ? 'bg-[#FF4925] text-white' : 'text-slate-700'}`}>
                 {tl.icon} {tl.label}
               </button>
             ))}
           </div>
 
+          {tool === 'photo' && (
+            <div className="mt-4 space-y-4">
+              {!hasPhoto && (
+                <button onClick={() => fileRef.current?.click()}
+                  className="w-full min-h-14 rounded-2xl bg-[#FF4925] text-white font-extrabold text-lg active:scale-95">
+                  📸 Choose my photo
+                </button>
+              )}
+              <div>
+                <p className="text-xs font-extrabold uppercase tracking-wide text-slate-500 mb-1.5">Random style presets</p>
+                <div className="flex gap-2 flex-wrap">
+                  {PHOTO_PRESETS.map((p) => (
+                    <Chip key={p.name} active={design.preset === p.name} onClick={() => applyPreset(p)}>{p.emoji} {p.name}</Chip>))}
+                  <Chip onClick={shufflePhoto}>🎲 Shuffle</Chip>
+                </div>
+              </div>
+              <div>
+                <p className="text-xs font-extrabold uppercase tracking-wide text-slate-500 mb-1.5">Filter</p>
+                <div className="flex gap-2 flex-wrap">
+                  {FILTERS.map((f) => (
+                    <Chip key={f.id} active={design.filter === f.id} onClick={() => patch({ filter: f.id, preset: '' })}>{f.label}</Chip>))}
+                </div>
+              </div>
+              <div>
+                <p className="text-xs font-extrabold uppercase tracking-wide text-slate-500 mb-1.5">Frame</p>
+                <div className="flex gap-2 flex-wrap">
+                  {FRAMES.map((f) => (
+                    <Chip key={f.id} active={design.frame === f.id} onClick={() => patch({ frame: f.id, preset: '' })}>{f.label}</Chip>))}
+                </div>
+              </div>
+              <div>
+                <p className="text-xs font-extrabold uppercase tracking-wide text-slate-500 mb-1.5">
+                  Stickers · tap to add/remove ({design.stickers.length}/6)
+                </p>
+                <div className="flex gap-1.5 flex-wrap">
+                  {STICKER_POOL.map((e) => (
+                    <button key={e} aria-label={`Sticker ${e}`} onClick={() => toggleSticker(e)}
+                      className={`w-11 h-11 rounded-full text-xl border-2 active:scale-90 ${
+                        design.stickers.includes(e) ? 'bg-[#FFC93D] border-[#FF4925]' : 'bg-[#FFF7E6] border-slate-200'}`}>
+                      {e}
+                    </button>))}
+                </div>
+                <label className="block mt-2">
+                  <span className="text-xs font-extrabold uppercase tracking-wide text-slate-500">Sticker size</span>
+                  <input type="range" min={7} max={16} step={0.5} value={design.stickerSize}
+                    onChange={(e) => patch({ stickerSize: Number(e.target.value) }, false)} className="w-full accent-[#FF4925] h-11" />
+                </label>
+              </div>
+              <div>
+                <label className="block">
+                  <span className="text-xs font-extrabold uppercase tracking-wide text-slate-500">Photo zoom · {design.zoom.toFixed(2)}×</span>
+                  <input type="range" min={1} max={2.5} step={0.05} value={design.zoom}
+                    onChange={(e) => patch({ zoom: Number(e.target.value) }, false)} className="w-full accent-[#FF4925] h-11" />
+                </label>
+                <div className="grid grid-cols-3 gap-2">
+                  <button onClick={() => patch({ rot: (design.rot + 270) % 360 })} className="min-h-12 rounded-2xl bg-white border-2 border-slate-200 font-extrabold active:scale-95">⟲ Rotate</button>
+                  <button onClick={() => patch({ rot: (design.rot + 90) % 360 })} className="min-h-12 rounded-2xl bg-white border-2 border-slate-200 font-extrabold active:scale-95">Rotate ⟳</button>
+                  <button onClick={() => patch({ zoom: 1, ox: 0, oy: 0, rot: 0 })} className="min-h-12 rounded-2xl bg-white border-2 border-slate-200 font-extrabold active:scale-95">Reset view</button>
+                </div>
+              </div>
+              <button onClick={() => patch({ caption: pickOne(RANDOM_CAPTIONS) })}
+                className="w-full min-h-12 rounded-2xl bg-[#FFC93D] font-extrabold active:scale-95">
+                🎲 Random caption
+              </button>
+              <p className="text-xs font-semibold text-slate-500">
+                No photo? No problem — the Face tab makes your own character instead.
+                Animation, caption style and scene-frame are in the other tabs, same canvas.
+              </p>
+            </div>
+          )}
+
           {tool === 'face' && (
             <div className="mt-4 space-y-4">
+              {hasPhoto && (
+                <div className="rounded-2xl bg-[#FFF1D6] p-3">
+                  <p className="text-sm font-bold">Your photo is on the canvas now.</p>
+                  <button onClick={removePhoto} className="mt-2 w-full min-h-11 rounded-xl bg-[#FF4925] text-white font-extrabold active:scale-95">
+                    Remove photo — show my character
+                  </button>
+                </div>
+              )}
               <Swatches label="Skin" colors={SKINS} value={design.skin} onPick={(c) => patch({ skin: c })} />
               <Swatches label="Hair" colors={HAIRS} value={design.hair} onPick={(c) => patch({ hair: c })} />
               <Swatches label="Shirt" colors={SHIRTS} value={design.shirt} onPick={(c) => patch({ shirt: c })} />
@@ -546,6 +924,16 @@ export default function OneToolbox() {
                   onChange={(e) => patch({ caption: e.target.value }, false)}
                   className="mt-1.5 w-full rounded-2xl border-2 border-slate-200 px-4 py-3 font-bold outline-none focus:border-[#FF4925]" />
               </label>
+              <div>
+                <p className="text-xs font-extrabold uppercase tracking-wide text-slate-500 mb-1.5">Caption style · position</p>
+                <div className="flex gap-2 flex-wrap">
+                  {([['bubble', '💬 Bubble'], ['banner', '⬛ Banner'], ['meme', '🔠 Meme'], ['sticker', '🟨 Sticker']] as [CapStyle, string][]).map(([s, label]) => (
+                    <Chip key={s} active={design.capStyle === s} onClick={() => patch({ capStyle: s })}>{label}</Chip>))}
+                  {([['top', '⬆ Top'], ['bottom', '⬇ Bottom']] as [CapPos, string][]).map(([p, label]) => (
+                    <Chip key={p} active={design.capPos === p} onClick={() => patch({ capPos: p })}>{label}</Chip>))}
+                  <Chip onClick={() => patch({ caption: pickOne(RANDOM_CAPTIONS) })}>🎲 Random caption</Chip>
+                </div>
+              </div>
               <p className="text-sm font-semibold text-slate-600">
                 Type any idea at the top and tap <b>Make it</b> — face, scene and caption are created together.
                 Try: <i>biryani</i>, <i>cricket six</i>, <i>Eid salami</i>, <i>Dhaka brishti</i>, <i>salary sesh</i>.
