@@ -161,8 +161,8 @@ function drawFace(c: CanvasRenderingContext2D, S: number, d: Design, t: number) 
   // hair
   c.fillStyle = d.hair; c.beginPath();
   c.ellipse(cx, cy - R * 0.62, R * 0.98, R * 0.52, 0, Math.PI, 0); c.fill();
-  circle(c, cx - R * 0.55, cy - R * 0.72, R * 0.34, d.hair);
-  circle(c, cx + R * 0.5, cy - R * 0.78, R * 0.38, d.hair);
+  c.beginPath(); c.ellipse(cx - R * 0.34, cy - R * 0.86, R * 0.42, R * 0.3, -0.25, 0, Math.PI * 2); c.fill();
+  c.beginPath(); c.ellipse(cx + R * 0.38, cy - R * 0.9, R * 0.4, R * 0.28, 0.2, 0, Math.PI * 2); c.fill();
   const eyeY = cy - R * 0.08, eyeDX = R * 0.42;
   const blink = d.motion === 'blink' && (t % 1) > 0.86;
   const eye = (x: number, kind: Eyes) => {
@@ -185,7 +185,7 @@ function drawFace(c: CanvasRenderingContext2D, S: number, d: Design, t: number) 
   c.strokeStyle = d.hair; c.lineWidth = R * 0.09; c.lineCap = 'round';
   const brow = (x: number, dir: number) => {
     const y = eyeY - R * 0.34 + (d.brows === 'raised' ? -R * 0.08 : 0);
-    const tilt = d.brows === 'angry' ? R * 0.13 : d.brows === 'sad' ? -R * 0.11 : 0;
+    const tilt = d.brows === 'angry' ? -R * 0.13 : d.brows === 'sad' ? R * 0.11 : 0;
     c.beginPath(); c.moveTo(x - R * 0.2, y + tilt * dir); c.lineTo(x + R * 0.2, y - tilt * dir); c.stroke();
   };
   brow(cx - eyeDX, 1); brow(cx + eyeDX, -1);
@@ -491,7 +491,7 @@ export default function OneToolbox() {
           <div className="grid grid-cols-4 gap-1.5 bg-[#FFF1D6] rounded-full p-1.5">
             {tools.map((tl) => (
               <button key={tl.id} onClick={() => setTool(tl.id)}
-                className={`min-h-12 rounded-full font-extrabold text-sm active:scale-95 ${tool === tl.id ? 'bg-[#FF4925] text-white' : 'text-slate-700'}`}>
+                className={`min-h-12 px-1 whitespace-nowrap rounded-full font-extrabold text-[13px] active:scale-95 ${tool === tl.id ? 'bg-[#FF4925] text-white' : 'text-slate-700'}`}>
                 {tl.icon} {tl.label}
               </button>
             ))}
