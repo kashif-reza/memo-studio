@@ -3,7 +3,6 @@ import {
   Home,
   Smile,
   Film,
-  Image as ImageIcon,
   Wand2,
   Heart,
   Search,
@@ -14,7 +13,6 @@ import {
   CheckCircle2,
   AlertCircle,
   Info,
-  MessageSquare,
 } from 'lucide-react';
 import { EmojiConfig, GivenPhotoItem, MoodVibeId, SavedEmoji } from './types/emoji';
 import {
@@ -482,10 +480,9 @@ export default function App() {
     badge?: number;
   }> = [
     { id: 'home', label: 'Home', icon: <Home className="w-4 h-4" /> },
-    { id: 'emoji-studio', label: 'Emoji Studio', icon: <Smile className="w-4 h-4" /> },
-    { id: 'gif-studio', label: 'GIF Studio', icon: <Film className="w-4 h-4" /> },
-    { id: 'meme-maker', label: 'Meme Maker', icon: <ImageIcon className="w-4 h-4" /> },
-    { id: 'text-to-emoji', label: 'Text to Emoji', icon: <Wand2 className="w-4 h-4" /> },
+    { id: 'emoji-studio', label: 'Emoji Mixer', icon: <Smile className="w-4 h-4" /> },
+    { id: 'gif-studio', label: 'GIF Editor', icon: <Film className="w-4 h-4" /> },
+    { id: 'text-to-emoji', label: 'Expression Image', icon: <Wand2 className="w-4 h-4" /> },
     {
       id: 'favorites',
       label: 'Favorites',
@@ -496,7 +493,6 @@ export default function App() {
         favoriteGifIds.length +
         favoriteTemplateIds.length,
     },
-    { id: 'about', label: 'About', icon: <Info className="w-4 h-4" /> },
   ];
 
   const modalSearchResults = useMemo(() => {
@@ -594,21 +590,12 @@ export default function App() {
               type="button"
               onClick={() => setGlobalSearchOpen(true)}
               className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/90 dark:bg-slate-800 border border-white/70 dark:border-slate-700 text-xs font-bold text-slate-800 dark:text-slate-200 hover:border-[#FF4925] transition-colors cursor-pointer"
-              title="Search Emojis, Memes & GIFs"
+              title="Search emojis"
             >
               <Search className="w-3.5 h-3.5 text-[#FF004C]" />
               <span className="hidden sm:inline">Search</span>
             </button>
 
-            <button
-              type="button"
-              onClick={() => setIsChatSimOpen(true)}
-              className="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/90 dark:bg-slate-800 border border-white/70 dark:border-slate-700 text-xs font-bold text-slate-800 dark:text-slate-200 hover:border-[#FF4925] transition-colors cursor-pointer"
-              title="Test in Expressive Chat Sandbox"
-            >
-              <MessageSquare className="w-3.5 h-3.5 text-[#FF4925]" />
-              <span className="hidden md:inline">Chat Test</span>
-            </button>
 
             <button
               type="button"
@@ -788,7 +775,7 @@ export default function App() {
               alt="MEMO"
               className="w-6 h-6 rounded-full object-cover"
             />
-            <span>MEMO — Meme, GIF & Emoji Creation Studio</span>
+            <span>MEMO — Emoji Mixer, Expression Images & GIF Editor</span>
           </div>
           <div className="flex flex-wrap items-center gap-4">
             {navItems.map((item) => (
@@ -860,7 +847,7 @@ export default function App() {
 
               <div>
                 <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">
-                  Meme Templates (Click to Open in Meme Maker)
+                  Templates (extra)
                 </p>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                   {modalSearchResults.memes.map((m) => {

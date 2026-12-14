@@ -1,25 +1,23 @@
-# Memo Studio — Creative Emoji, GIF & Meme Workspace
+# Memo Studio — Emoji Mixer, Expression Images & GIF Editor
 
-**Memo Studio** is a multi-tool creative workspace for exploring and creating emoji combinations, animated stickers, GIFs, and memes. It brings several lightweight creative tools into one interface.
+**MojiMotion Studio (MEMO)** does three jobs:
 
-## Features
-- Emoji studio and custom emoji combinations
-- Animated sticker / motion creation workspace
-- GIF creator studio
-- Meme maker studio with templates
-- Text-to-emoji view
-- Favorites and recently used items
-- Theme switching (light / dark)
-- Search, toast feedback, and navigation between creator tools
-- Browser-local persistence for favorites, recent items, and saved content
+1. **Emoji Mixer** — mix 2–4 emojis together, customize size, position and
+   rotation, pick a background, download a PNG or copy the emoji combo.
+2. **Text → Expression Image** — type an idea or feeling; MEMO detects the
+   mood from your words (English + Bangla slang) and builds a shareable
+   expression image instantly in the browser. This is an honest client-side
+   image maker, not AI generation, and typed text is never sent to a server.
+3. **GIF Editor** — choose a template or your own pictures, add text,
+   control frame speed, download a real animated .GIF (GIF89a encoder in
+   `src/utils/gifEncoder.ts`).
+
+Supporting extras: emoji explorer with search/copy, animated sticker studio,
+meme templates, and browser-only favorites. Nothing is uploaded; favorites
+and creations are stored only in the visitor's browser localStorage.
 
 ## Technology
-- React
-- TypeScript
-- Vite
-- Tailwind CSS
-- Lucide React
-- Motion
+- React, TypeScript, Vite, Tailwind CSS, Lucide React
 
 ## Getting Started
 Prerequisite: Node.js 20 or later.
@@ -29,15 +27,8 @@ npm install
 npm run dev
 ```
 
-Create and preview a production build:
-
-```bash
-npm run build
-npm run preview
-```
-
 ## Project Status
-Live at https://memo-studio-tau.vercel.app — a free creative workspace for emoji, GIF and meme creation. Everything runs in the visitor's browser; favourites, recent items and uploaded pictures are stored only in browser localStorage.
+Live at https://memo-studio-tau.vercel.app
 
 ## Repository
 [GitHub Repository](https://github.com/kashif-reza/memo-studio)

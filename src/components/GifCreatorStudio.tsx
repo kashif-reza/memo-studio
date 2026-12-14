@@ -466,11 +466,11 @@ export const GifCreatorStudio: React.FC<GifCreatorStudioProps> = ({
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
           <div>
             <h1 className="font-display text-2xl sm:text-3xl font-extrabold tracking-wider uppercase">
-              <span className="text-[#FF4925]">GIF CREATOR</span>{' '}
+              <span className="text-[#FF4925]">GIF EDITOR</span>{' '}
               <span className="text-slate-900">STUDIO</span>
             </h1>
             <p className="text-xs sm:text-sm text-slate-600 mt-1">
-              Upload or drag & drop pictures, add top & bottom meme text overlays, and export or copy animated GIFs.
+              Choose a template or your own pictures, add text, control the speed, and download a real animated .GIF file — made in your browser.
             </p>
           </div>
 
