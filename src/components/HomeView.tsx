@@ -288,7 +288,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
       onToast('Please enter a valid GIF or image URL first.', 'error');
       return;
     }
-    const title = customTitleInput.trim() || 'Dropped Community Media';
+    const title = customTitleInput.trim() || 'My Dropped Media';
     onAddCollectionUrl(trimmedUrl, title);
     setCustomUrlInput('');
     setCustomTitleInput('');
@@ -605,7 +605,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
       <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-sm space-y-6">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-100 dark:border-slate-800 pb-4">
           <div>
-            <span className="text-xs font-bold text-[#FF4925]">Community Library</span>
+            <span className="text-xs font-bold text-[#FF4925]">Template Library</span>
             <h2 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white">
               Popular Emojis, GIFs & Viral Meme Templates
             </h2>
@@ -900,18 +900,18 @@ export const HomeView: React.FC<HomeViewProps> = ({
         )}
       </section>
 
-      {/* 4. DROP NEW COLLECTION OF GIF IMAGES & PICTURES FOR ALL USERS (Section 4) */}
+      {/* 4. DROP NEW COLLECTION OF GIF IMAGES & PICTURES (saved in this browser only) */}
       <section className="space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
           <div>
             <span className="text-xs font-bold text-[#FF4925]">
-              Community Drop Box · GIFs & Pictures
+              Your Collection · GIFs & Pictures
             </span>
             <h2 className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white">
-              Drop Your New Collection of GIFs & Pictures
+              Add GIFs & Pictures to Your Collection
             </h2>
             <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
-              Upload or drop GIF animations and pictures here so everyone can use them across Meme Maker, GIF Studio, and Emoji Studio.
+              Upload or drop GIF animations and pictures here to use them across Meme Maker, GIF Studio, and Emoji Studio. They are saved only in this browser on this device — they are not shared publicly.
             </p>
           </div>
 
@@ -925,13 +925,13 @@ export const HomeView: React.FC<HomeViewProps> = ({
           </button>
         </div>
 
-        {/* Two-Column Split: Left Drop Zone & Uploader + Right Shared Collection Grid */}
+        {/* Two-Column Split: Left Drop Zone & Uploader + Right Collection Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Sub-Card 1: Interactive Drag-and-Drop GIF & Picture Uploader */}
           <div className="lg:col-span-5 rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-sm space-y-5">
             <div className="space-y-1">
               <h3 className="text-lg font-bold text-slate-900 dark:text-white">
-                Add to Public Collection
+                Add to Your Collection
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400">
                 Supports animated <code className="font-mono">.GIF</code>, <code className="font-mono">.PNG</code>, <code className="font-mono">.JPG</code>, and <code className="font-mono">.WEBP</code> files.
