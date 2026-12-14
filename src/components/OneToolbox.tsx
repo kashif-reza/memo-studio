@@ -452,16 +452,16 @@ export default function OneToolbox() {
         </div>
       </header>
 
-      <main className="max-w-5xl mx-auto px-4 pb-8 grid md:grid-cols-2 gap-5 items-start">
-        <section>
-          <div className="flex gap-2">
+      <main className="max-w-5xl mx-auto px-4 pb-8 grid grid-cols-1 md:grid-cols-2 gap-5 items-start">
+        <section className="min-w-0">
+          <div className="flex gap-2 min-w-0">
             <input value={idea} onChange={(e) => setIdea(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && makeFromText()}
               placeholder="Type your idea… exam kalke, ghum chai"
               className="flex-1 min-w-0 min-h-12 rounded-2xl border-2 border-slate-200 bg-white px-4 font-semibold outline-none focus:border-[#FF4925]" />
-            <button onClick={makeFromText} className="min-h-12 px-4 rounded-2xl bg-[#FF4925] text-white font-extrabold active:scale-95">Make it</button>
+            <button onClick={makeFromText} className="shrink-0 min-h-12 px-4 rounded-2xl bg-[#FF4925] text-white font-extrabold active:scale-95">Make it</button>
           </div>
-          <div className="flex gap-2 mt-3 overflow-x-auto pb-1 -mx-4 px-4">
+          <div className="flex gap-2 mt-3 overflow-x-auto pb-1 max-w-full">
             {TEMPLATES.map((tpl) => (
               <button key={tpl.name} onClick={() => { patch(tpl.design); setIdea(tpl.design.caption || tpl.name); }}
                 className="shrink-0 min-h-11 px-3.5 rounded-full bg-white border-2 border-slate-200 font-bold text-sm active:scale-95">
@@ -470,7 +470,7 @@ export default function OneToolbox() {
             ))}
           </div>
           <canvas ref={canvasRef} width={720} height={720}
-            className="w-full aspect-square rounded-[28px] shadow-xl border-4 border-white mt-3 bg-white" />
+            className="block w-full max-w-full h-auto aspect-square rounded-[28px] shadow-xl border-4 border-white mt-3 bg-white" />
           <div className="grid grid-cols-2 gap-2 mt-3">
             <button disabled={!!busy} onClick={() => download(512, 'my-sticker-512.png')}
               className="min-h-13 py-3.5 rounded-2xl bg-[#1F6B4A] text-white font-extrabold text-base active:scale-95 disabled:opacity-60">
@@ -487,7 +487,7 @@ export default function OneToolbox() {
           <p className="mt-2 text-xs text-slate-500 font-medium">Instant maker in your browser — not AI generation. No login, nothing uploaded.</p>
         </section>
 
-        <section className="bg-white rounded-[28px] border-2 border-slate-100 shadow-sm p-4">
+        <section className="min-w-0 bg-white rounded-[28px] border-2 border-slate-100 shadow-sm p-4">
           <div className="grid grid-cols-4 gap-1.5 bg-[#FFF1D6] rounded-full p-1.5">
             {tools.map((tl) => (
               <button key={tl.id} onClick={() => setTool(tl.id)}
